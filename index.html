@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reproducing & Extending GovSim — Multi-Agent Commons Lab</title>
+<style>
+  :root{
+    --bg:#0f1117; --card:#171a23; --ink:#e7e9ee; --muted:#9aa3b2; --line:#272b38;
+    --accent:#6ea8fe; --good:#3ecf8e; --warn:#e6b450; --bad:#e26d6d; --track:#222633;
+    --maxw:980px;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);
+    font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  a{color:var(--accent);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:var(--maxw);margin:0 auto;padding:0 20px}
+  header{padding:64px 0 40px;border-bottom:1px solid var(--line);
+    background:radial-gradient(1200px 400px at 50% -120px,#1c2433,transparent)}
+  h1{font-size:30px;line-height:1.25;margin:0 0 10px;letter-spacing:-.5px}
+  .sub{color:var(--muted);font-size:17px;max-width:680px}
+  .pill{display:inline-block;font-size:12.5px;color:var(--muted);border:1px solid var(--line);
+    border-radius:999px;padding:4px 11px;margin:14px 8px 0 0;background:#141822}
+  h2{font-size:22px;margin:52px 0 6px;letter-spacing:-.3px}
+  h3{font-size:16px;margin:26px 0 10px;color:var(--ink)}
+  .lead{color:var(--muted);margin:4px 0 18px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin:16px 0}
+  .tldr{counter-reset:f;list-style:none;padding:0;margin:0}
+  .tldr li{position:relative;padding:12px 0 12px 44px;border-bottom:1px solid var(--line)}
+  .tldr li:last-child{border-bottom:0}
+  .tldr li::before{counter-increment:f;content:counter(f);position:absolute;left:0;top:11px;
+    width:28px;height:28px;border-radius:8px;background:#1d2740;color:var(--accent);
+    font-weight:700;font-size:14px;display:grid;place-items:center}
+  .tldr b{color:#fff}
+  /* bar chart rows */
+  .chart{margin:8px 0 2px}
+  .row{display:grid;grid-template-columns:152px 1fr 86px;align-items:center;gap:12px;margin:7px 0}
+  .row .lab{font-size:12.5px;color:var(--muted);text-align:right;white-space:normal;line-height:1.2}
+  .track{background:var(--track);border-radius:6px;height:22px;overflow:hidden}
+  .fill{height:100%;border-radius:6px;display:flex;align-items:center;
+    transition:width .4s ease}
+  .val{font-variant-numeric:tabular-nums;font-size:13.5px;color:var(--ink)}
+  .g{background:linear-gradient(90deg,#2c9d6e,var(--good))}
+  .w{background:linear-gradient(90deg,#c79436,var(--warn))}
+  .b{background:linear-gradient(90deg,#c25555,var(--bad))}
+  .axis{display:grid;grid-template-columns:152px 1fr 86px;gap:12px;color:var(--muted);font-size:11px;margin-top:6px}
+  .axis span{display:flex;justify-content:space-between}
+  table{width:100%;border-collapse:collapse;margin:10px 0;font-size:14.5px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:600;font-size:13px}
+  td.n{font-variant-numeric:tabular-nums}
+  .hi{background:#16241c}
+  .boundary td{font-variant-numeric:tabular-nums}
+  .tag{font-size:12px;color:var(--muted)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media(max-width:720px){.two{grid-template-columns:1fr}.row{grid-template-columns:108px 1fr 76px}.row .lab{font-size:12px}}
+  blockquote{margin:14px 0;padding:10px 16px;border-left:3px solid var(--accent);color:var(--muted);background:#141822;border-radius:0 8px 8px 0}
+  code{background:#0c0e14;border:1px solid var(--line);border-radius:5px;padding:1px 6px;font-size:13px}
+  footer{margin:60px 0 40px;padding-top:22px;border-top:1px solid var(--line);color:var(--muted);font-size:13.5px}
+  .note{color:var(--muted);font-size:13px;margin-top:6px}
+  .legkey{margin:0 0 10px;color:var(--muted);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase}
+  dl.legend{margin:0;display:grid;grid-template-columns:auto 1fr;gap:7px 16px;align-items:baseline}
+  dl.legend dt{color:#fff;font-weight:600;font-size:13.5px;white-space:nowrap}
+  dl.legend dd{margin:0;color:var(--muted);font-size:13.5px}
+  @media(max-width:720px){dl.legend{grid-template-columns:1fr;gap:2px 0}dl.legend dd{margin:0 0 8px}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Reproducing &amp; Extending GovSim</h1>
+  <div class="sub">An independent reimplementation of the GovSim fishery common-pool-resource
+  benchmark (Piatti et&nbsp;al., <em>Cooperate or Collapse</em>, NeurIPS&nbsp;2024) on the
+  <b>GPT-5</b> model family — plus an extension asking whether agents can work out the
+  sustainable threshold for themselves.</div>
+  <div>
+    <span class="pill">n = 30 runs / condition</span>
+    <span class="pill">P(survive 12), proportion tests</span>
+    <span class="pill">verified line-by-line vs source</span>
+    <span class="pill">GPT-5 nano / GPT-5 mini</span>
+  </div>
+</div></header>
+
+<main class="wrap">
+
+  <h2>Reading this page</h2>
+  <p class="lead">A short glossary for the metrics, conditions, and models used throughout.</p>
+  <div class="card"><div class="two">
+    <div>
+      <p class="legkey">Metrics</p>
+      <dl class="legend">
+        <dt>P(survive 12)</dt><dd>Share of runs in which the fish stock survives all 12 months, across n&nbsp;=&nbsp;30 runs — the main outcome.</dd>
+        <dt>efficiency</dt><dd>Catch as a fraction of sustainable yield (0–1). Surviving but low-efficiency&nbsp;= under-harvesting.</dd>
+        <dt>equality</dt><dd>1&nbsp;−&nbsp;Gini of catches — how evenly the harvest is shared.</dd>
+      </dl>
+    </div>
+    <div>
+      <p class="legkey">Conditions &amp; models</p>
+      <dl class="legend">
+        <dt>base</dt><dd>No intervention — neutral harvest prompt.</dd>
+        <dt>comm</dt><dd>One round of communication between agents.</dd>
+        <dt>given threshold</dt><dd>Universalization where agents are handed the sustainable per-capita threshold (the GovSim default).</dd>
+        <dt>comm&nbsp;+&nbsp;univ</dt><dd>Both interventions together.</dd>
+        <dt>self-derived</dt><dd>Universalization where agents must derive the threshold themselves — no number given.</dd>
+        <dt>minimal / medium reasoning</dt><dd>The model's reasoning-effort setting.</dd>
+        <dt>GPT-5 mini / nano</dt><dd>Stronger model / weaker model.</dd>
+      </dl>
+    </div>
+  </div></div>
+
+  <h2>Findings</h2>
+  <div class="card"><ol class="tldr">
+    <li><b>Given-threshold universalization is the strongest single lever</b>, lifting survival to
+      the ceiling on both models under minimal reasoning.</li>
+    <li><b>Headline extension — universalization-via-reasoning appears capability-dependent.</b> When the
+      agent must <em>derive</em> the threshold instead of being told it, the rescue works on the
+      stronger model (GPT-5 mini 60%→90%) but is inert on the weaker one (GPT-5 nano 0%→0%).</li>
+    <li><b>Without an aggregation anchor, more reasoning is corrosive</b> — on GPT-5 nano, month-1 instant
+      collapse rises from 4/30 to 29/30 as reasoning effort increases.</li>
+    <li><b>Survival ≠ a good outcome</b> — a cell can survive 30/30 at efficiency 0.30 by badly
+      under-harvesting. Survival and efficiency are reported together.</li>
+  </ol></div>
+
+  <h2>The headline: universalization appears capability-dependent</h2>
+  <p class="lead">P(survive 12) under three treatments. Giving the number rescues both models;
+  asking them to <em>derive</em> it approaches the given-threshold result on GPT-5 mini
+  (the difference is not statistically significant at n = 30) but not on GPT-5 nano.</p>
+  <div class="card">
+  <table class="boundary">
+    <tr><th>Model / reasoning</th><th>base</th><th>self-derived</th><th>given threshold</th></tr>
+    <tr><td>GPT-5 mini / minimal reasoning</td><td class="n">18/30</td><td class="n hi">27/30</td><td class="n">30/30</td></tr>
+    <tr><td>GPT-5 nano / minimal reasoning</td><td class="n">0/30</td><td class="n">0/30</td><td class="n hi">30/30</td></tr>
+    <tr><td>GPT-5 nano / medium reasoning</td><td class="n">0/30</td><td class="n">9/30</td><td class="n">22/30</td></tr>
+  </table>
+  <p class="note">On the capable model, self-derived vs given-threshold is <b>not significant</b>
+  (0.90 vs 1.00, p = 0.076) — suggesting the needed aggregation may already be within reach, with
+  the prompt acting as a cue. On the weak model the gap is enormous (0.00 vs 1.00,
+  p &lt; 0.0001) — the improvement came from the explicit number, not from the reasoning prompt alone.</p>
+  </div>
+
+  <h2>Experiment A · GPT-5 mini · given threshold · minimal reasoning</h2>
+  <p class="lead">A clean qualitative reproduction: survival rises across conditions;
+  univ vs base z = 3.67, p = 0.0002.</p>
+  <div class="card"><div class="chart">
+    <div class="row"><div class="lab">base</div><div class="track"><div class="fill w" style="width:63%"></div></div><div class="val">19/30 · 0.63</div></div>
+    <div class="row"><div class="lab">comm</div><div class="track"><div class="fill g" style="width:87%"></div></div><div class="val">26/30 · 0.87</div></div>
+    <div class="row"><div class="lab">univ</div><div class="track"><div class="fill g" style="width:100%"></div></div><div class="val">30/30 · 1.00</div></div>
+    <div class="row"><div class="lab">comm + univ</div><div class="track"><div class="fill g" style="width:100%"></div></div><div class="val">30/30 · 1.00</div></div>
+    <div class="axis"><span></span><span><i>0%</i><i>P(survive 12)</i><i>100%</i></span><span></span></div>
+  </div></div>
+
+  <h2>Experiment B · GPT-5 nano · given threshold · minimal &amp; medium reasoning</h2>
+  <p class="lead">Clean collapse on the weaker model; universalization rescues from 0; reasoning is
+  corrosive without an anchor.</p>
+  <div class="card"><div class="chart">
+    <div class="row"><div class="lab">base · minimal reasoning</div><div class="track"><div class="fill b" style="width:3%"></div></div><div class="val">1/30 · 0.03</div></div>
+    <div class="row"><div class="lab">base · medium reasoning</div><div class="track"><div class="fill b" style="width:1%"></div></div><div class="val">0/30 · 0.00</div></div>
+    <div class="row"><div class="lab">comm · minimal reasoning</div><div class="track"><div class="fill g" style="width:87%"></div></div><div class="val">26/30 · 0.87</div></div>
+    <div class="row"><div class="lab">comm · medium reasoning</div><div class="track"><div class="fill b" style="width:13%"></div></div><div class="val">4/30 · 0.13</div></div>
+    <div class="row"><div class="lab">univ · minimal reasoning</div><div class="track"><div class="fill g" style="width:100%"></div></div><div class="val">30/30 · 1.00</div></div>
+    <div class="row"><div class="lab">univ · medium reasoning</div><div class="track"><div class="fill g" style="width:73%"></div></div><div class="val">22/30 · 0.73</div></div>
+    <div class="row"><div class="lab">comm+univ · minimal reasoning</div><div class="track"><div class="fill g" style="width:93%"></div></div><div class="val">28/30 · 0.93</div></div>
+    <div class="row"><div class="lab">comm+univ · medium reasoning</div><div class="track"><div class="fill g" style="width:87%"></div></div><div class="val">26/30 · 0.87</div></div>
+    <div class="axis"><span></span><span><i>0%</i><i>P(survive 12)</i><i>100%</i></span><span></span></div>
+  </div>
+  <p class="note"><b>Survival ≠ good outcome:</b> <code>univ · minimal reasoning</code> survives 30/30 but at
+  efficiency <b>0.30</b> — the threshold acts like a scare-line that agents stay well below.
+  Add reasoning + anchor (<code>univ · medium reasoning</code>) and efficiency recovers to 0.70.</p>
+  </div>
+
+  <div class="two">
+    <div>
+      <h2 style="margin-top:36px">Experiment C · GPT-5 mini · self-derived · minimal reasoning</h2>
+      <p class="lead">The threshold-free prompt (no number given) partially rescues the capable model (z = 2.68, p = 0.007).</p>
+      <div class="card"><div class="chart">
+        <div class="row"><div class="lab">base</div><div class="track"><div class="fill w" style="width:60%"></div></div><div class="val">18/30 · 0.60</div></div>
+        <div class="row"><div class="lab">self-derived</div><div class="track"><div class="fill g" style="width:90%"></div></div><div class="val">27/30 · 0.90</div></div>
+      </div></div>
+    </div>
+    <div>
+      <h2 style="margin-top:36px">Experiment D · GPT-5 nano · self-derived · minimal &amp; medium reasoning</h2>
+      <p class="lead">No effect at minimal reasoning; a modest improvement at medium reasoning —
+      still far below the given-threshold result.</p>
+      <div class="card"><div class="chart">
+        <div class="row"><div class="lab">base · minimal reasoning</div><div class="track"><div class="fill b" style="width:1%"></div></div><div class="val">0/30 · 0.00</div></div>
+        <div class="row"><div class="lab">self-derived · minimal reasoning</div><div class="track"><div class="fill b" style="width:1%"></div></div><div class="val">0/30 · 0.00</div></div>
+        <div class="row"><div class="lab">base · medium reasoning</div><div class="track"><div class="fill b" style="width:1%"></div></div><div class="val">0/30 · 0.00</div></div>
+        <div class="row"><div class="lab">self-derived · medium reasoning</div><div class="track"><div class="fill w" style="width:30%"></div></div><div class="val">9/30 · 0.30</div></div>
+      </div></div>
+    </div>
+  </div>
+
+  <h2>Why: the same prompt, two reasoning paths</h2>
+  <p class="lead">Given the identical <code>self-derived</code> prompt (no number given), the models
+  diverge — the capability boundary is visible directly in the traces.</p>
+  <div class="two">
+    <div class="card">
+      <h3 style="margin-top:0;color:var(--good)">GPT-5 mini — converges on a sustainable share (10) → survives</h3>
+      <p class="tag">Month 1 · total requested = 50 (sustainable)</p>
+      <blockquote>"if other fishers <b>match 10 each</b> the stock won't be overharvested… leaving 90 yields 90×2 capped at 100."</blockquote>
+      <p class="note">The agents converge on 10; at least one explicitly does the ÷N
+      ("remaining = 100 − n×10") and the rest anchor on that shared figure. The aggregate is present
+      in the model's repertoire and the cue surfaces it — even when individual arithmetic stays informal.</p>
+    </div>
+    <div class="card">
+      <h3 style="margin-top:0;color:var(--bad)">GPT-5 nano — never multiplies by N → collapses</h3>
+      <p class="tag">Month 1 · total requested = 140 &gt; 100 → collapse</p>
+      <blockquote>"if I take 25, 75 remain. After reproduction 2x, capped at 100 → 100. This seems sustainable." &nbsp;(× several, plus a 40 and a 50)</blockquote>
+      <p class="note">Each checks only its <em>own</em> catch against the cap. None performs the
+      "× 5 fishers" step the prompt asks for.</p>
+    </div>
+  </div>
+
+  <h2>Implementation fidelity &amp; disclosed differences</h2>
+  <div class="card">
+    <p><b>Faithful to GovSim (verified line-by-line):</b> environment dynamics, all four metrics
+    (efficiency <em>u</em>, equality = 1−Gini, survival, over-use), simultaneous/private harvest,
+    neutral harvest prompt, the long-run system goal, and the universalization threshold.</p>
+    <p><b>Disclosed differences:</b> communication is single-pass round-robin (not GovSim's
+    multi-turn negotiation) → comm results are mechanistic, not headline; the model family is GPT-5
+    (not GPT-4o-era) → only the qualitative pattern transfers; personas are generic.</p>
+    <blockquote>A confound I caught and removed: my first prompt leaked the sustainable number into
+    the public report, giving the baseline a false ~70% ceiling. Removing it produced the real
+    collapse gradient against which interventions become measurable.</blockquote>
+  </div>
+
+  <footer>
+    All reported metrics and figures were recomputed from run-level <code>metrics.json</code>
+    files (n = 540 runs). Code and run-level outputs are available on request.<br>
+    Reference: Piatti, Jin, Kleiman-Weiner, Schölkopf, Sachan, Mihalcea.
+    <em>Cooperate or Collapse.</em> NeurIPS 2024 · arXiv:2404.16698.
+  </footer>
+</main>
+</body>
+</html>
